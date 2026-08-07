@@ -1,0 +1,570 @@
+openapi: 3.1.0
+info:
+  title: AgentBridge API
+  description: |
+    Multi-tenant WhatsApp backend for Custom GPT Actions.
+    
+    Authentication: Include `X-API-Key` header with your API key.
+    The tenant is automatically resolved from the API key.
+  version: 1.0.0
+  contact:
+    name: AgentBridge
+
+servers:
+  - url: https://your-deployment-url.com
+    description: Production
+
+security:
+  - apiKeyAuth: []
+
+components:
+  securitySchemes:
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: API key for tenant authentication
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+
+paths:
+  /whatsapp/me:
+    get:
+      operationId: getMe
+      summary: Get WhatsApp connection status
+      description: |
+        Returns the connection status and display info for the tenant's WhatsApp account.
+        If disconnected, returns a setup_url.
+      responses:
+        '200':
+          description: Connection status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  status:
+                    type: string
+                    enum: [connected, disconnected]
+                  display_name:
+                    type: string
+                  phone:
+                    type: string
+                  setup_url:
+                    type: string
+
+  /whatsapp/chats:
+    get:
+      operationId: listChats
+      summary: List chats
+      description: Returns chats for the authenticated tenant. Maximum 50 per request.
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 50
+      responses:
+        '200':
+          description: Chat list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  chats:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        external_chat_id:
+                          type: string
+                        display_name:
+                          type: string
+                        type:
+                          type: string
+                        unread_count:
+                          type: integer
+                        last_message_at:
+                          type: string
+                          nullable: true
+
+  /whatsapp/chats/search:
+    get:
+      operationId: searchChats
+      summary: Search chats by name
+      description: Searches chats by display name within the authenticated tenant.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Search query
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  chats:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        external_chat_id:
+                          type: string
+                        display_name:
+                          type: string
+                        type:
+                          type: string
+                        unread_count:
+                          type: integer
+                        last_message_at:
+                          type: string
+                          nullable: true
+
+  /whatsapp/chats/{chat_id}/messages:
+    get:
+      operationId: listChatMessages
+      summary: List messages for a chat
+      description: Returns messages for a specific chat. Validates chat belongs to tenant.
+      parameters:
+        - name: chat_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 50
+      responses:
+        '200':
+          description: Message list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  messages:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        external_message_id:
+                          type: string
+                        sender_name:
+                          type: string
+                          nullable: true
+                        direction:
+                          type: string
+                          enum: [inbound, outbound]
+                        text:
+                          type: string
+                        timestamp:
+                          type: string
+        '404':
+          description: Chat not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /whatsapp/send:
+    post:
+      operationId: sendMessage
+      summary: Send a text message
+      description: |
+        Sends a text message to a chat. The chat must belong to the authenticated tenant.
+        Maximum 4096 characters.
+        
+        IMPORTANT: The Custom GPT should request human approval before calling this endpoint.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - chat_id
+                - text
+              properties:
+                chat_id:
+                  type: string
+                text:
+                  type: string
+                  maxLength: 4096
+      responses:
+        '200':
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  message_id:
+                    type: string
+                  status:
+                    type: string
+                    enum: [sent]
+        '404':
+          description: Chat not found
+        '422':
+          description: Validation error
+        '429':
+          description: Rate limit exceeded
+
+  /agents:
+    get:
+      operationId: listAgents
+      summary: List agent goals
+      description: Returns all agent goals for the authenticated tenant.
+      responses:
+        '200':
+          description: Agent list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  agents:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        goal_id:
+                          type: string
+                        name:
+                          type: string
+                        status:
+                          type: string
+                          enum: [draft, active, paused]
+                        engine:
+                          type: string
+                        active_revision_id:
+                          type: string
+                          nullable: true
+                        created_at:
+                          type: string
+                        updated_at:
+                          type: string
+
+  /agents/design:
+    post:
+      operationId: designAgent
+      summary: Design or revise an agent
+      description: |
+        Creates a new agent goal or a new revision for an existing goal.
+        The server compiles the proposal deterministically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - message
+              properties:
+                goal_id:
+                  type: string
+                  description: Optional. ID of existing goal to revise.
+                session_id:
+                  type: string
+                  description: Optional. Session identifier.
+                message:
+                  type: string
+                  description: Description of the agent behavior.
+                scope_selection:
+                  type: object
+                  properties:
+                    type:
+                      type: string
+                    chat_refs:
+                      type: array
+                      items:
+                        type: string
+      responses:
+        '200':
+          description: Agent designed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  goal_id:
+                    type: string
+                  session_id:
+                    type: string
+                  revision_id:
+                    type: string
+                  authoritative_proposal:
+                    type: object
+                  authoritative_scope:
+                    type: object
+                  clarification_required:
+                    type: boolean
+                  next_action:
+                    type: string
+                    enum: [test]
+
+  /agents/test:
+    post:
+      operationId: testAgent
+      summary: Test a specific agent revision
+      description: |
+        Runs a controlled test on the exact revision specified.
+        No real WhatsApp delivery is performed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - revision_id
+                - session_id
+              properties:
+                revision_id:
+                  type: string
+                session_id:
+                  type: string
+      responses:
+        '200':
+          description: Test completed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  revision_id:
+                    type: string
+                  test_result:
+                    type: object
+                  delivery_proof:
+                    type: object
+                    properties:
+                      ok:
+                        type: boolean
+                      type:
+                        type: string
+                        enum: [simulation, owner_notification, real_delivery]
+                  output_quality:
+                    type: object
+                  next_action:
+                    type: string
+                    enum: [review]
+
+  /agents/review:
+    post:
+      operationId: reviewAgentTest
+      summary: Review a tested agent revision
+      description: |
+        Provides a verdict on a tested revision.
+        Verdicts: accept, too_aggressive, too_quiet, wrong_scope, revise.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - revision_id
+                - session_id
+                - verdict
+              properties:
+                revision_id:
+                  type: string
+                session_id:
+                  type: string
+                verdict:
+                  type: string
+                  enum: [accept, too_aggressive, too_quiet, wrong_scope, revise]
+                notes:
+                  type: string
+      responses:
+        '200':
+          description: Review recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  revision_id:
+                    type: string
+                  verdict:
+                    type: string
+                  next_action:
+                    type: string
+                    enum: [activate, revise]
+
+  /agents/activate:
+    post:
+      operationId: activateAgent
+      summary: Activate an accepted agent revision
+      description: |
+        Activates the agent goal with the specified revision.
+        Requires: tested, accepted, and is the latest accepted revision.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - revision_id
+                - session_id
+              properties:
+                revision_id:
+                  type: string
+                session_id:
+                  type: string
+      responses:
+        '200':
+          description: Agent activated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  status:
+                    type: string
+                    enum: [active]
+                  revision_id:
+                    type: string
+        '422':
+          description: Cannot activate (not tested, not accepted, etc.)
+
+  /agents/{goal_id}/pause:
+    post:
+      operationId: pauseAgent
+      summary: Pause an active agent
+      parameters:
+        - name: goal_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Agent paused
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  status:
+                    type: string
+                    enum: [paused]
+                  goal_id:
+                    type: string
+
+  /agents/{goal_id}/resume:
+    post:
+      operationId: resumeAgent
+      summary: Resume a paused agent
+      parameters:
+        - name: goal_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Agent resumed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  status:
+                    type: string
+                    enum: [active]
+                  goal_id:
+                    type: string
+
+  /health:
+    get:
+      summary: Health check
+      description: Returns server health status. No authentication required.
+      security: []
+      responses:
+        '200':
+          description: Server is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  timestamp:
+                    type: string
+
+  /ready:
+    get:
+      summary: Readiness check
+      description: Checks database and configuration. No authentication required.
+      security: []
+      responses:
+        '200':
+          description: All checks passed
+        '503':
+          description: One or more checks failed

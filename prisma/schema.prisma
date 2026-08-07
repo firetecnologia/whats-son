@@ -1,0 +1,194 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  status    String   @default("active")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  apiKeys          ApiKey[]
+  whatsappAccounts WhatsappAccount[]
+  chats            Chat[]
+  messages         Message[]
+  agentGoals       AgentGoal[]
+  agentRevisions   AgentRevision[]
+  agentTests       AgentTest[]
+  agentReviews     AgentReview[]
+  auditLogs        AuditLog[]
+
+  @@index([status])
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  tenantId   String
+  keyHash    String    @unique
+  name       String
+  enabled    Boolean   @default(true)
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  auditLogs AuditLog[]
+
+  @@index([tenantId])
+  @@index([keyHash])
+}
+
+model WhatsappAccount {
+  id                   String   @id @default(cuid())
+  tenantId             String
+  provider             String   @default("meta")
+  externalAccountId    String
+  displayName          String
+  phoneNumber          String
+  status               String   @default("connected")
+  credentialsEncrypted String
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  chats  Chat[]
+
+  @@unique([tenantId, externalAccountId])
+  @@index([tenantId])
+  @@index([externalAccountId])
+}
+
+model Chat {
+  id                String    @id @default(cuid())
+  tenantId          String
+  whatsappAccountId String
+  externalChatId    String
+  displayName       String
+  type              String    @default("individual")
+  unreadCount       Int       @default(0)
+  lastMessageAt     DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account    WhatsappAccount @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
+  messages   Message[]
+
+  @@unique([tenantId, whatsappAccountId, externalChatId])
+  @@index([tenantId])
+  @@index([whatsappAccountId])
+}
+
+model Message {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  whatsappAccountId  String
+  chatId             String
+  externalMessageId  String   @unique
+  senderName         String?
+  direction          String
+  text               String
+  timestamp          DateTime
+  rawPayload         Json?
+  createdAt          DateTime @default(now())
+
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  chat    Chat   @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([chatId])
+  @@index([externalMessageId])
+}
+
+model AgentGoal {
+  id               String   @id @default(cuid())
+  tenantId         String
+  name             String
+  status           String   @default("draft")
+  engine           String   @default("deterministic")
+  activeRevisionId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  revisions AgentRevision[]
+
+  @@index([tenantId])
+}
+
+model AgentRevision {
+  id        String   @id
+  goalId    String
+  tenantId  String
+  sessionId String
+  version   Int
+  proposal  Json
+  scope     Json
+  policy    Json
+  status    String   @default("draft")
+  createdAt DateTime @default(now())
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  goal    AgentGoal   @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  tests   AgentTest[]
+  reviews AgentReview[]
+
+  @@index([tenantId])
+  @@index([goalId])
+  @@index([sessionId])
+}
+
+model AgentTest {
+  id            String   @id @default(cuid())
+  revisionId    String
+  tenantId      String
+  status        String   @default("pending")
+  testResult    Json?
+  deliveryProof Json?
+  outputQuality Json?
+  createdAt     DateTime @default(now())
+
+  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  revision AgentRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([revisionId])
+}
+
+model AgentReview {
+  id         String   @id @default(cuid())
+  revisionId String
+  tenantId   String
+  verdict    String
+  notes      String?
+  createdAt  DateTime @default(now())
+
+  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  revision AgentRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([revisionId])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  tenantId     String
+  apiKeyId     String?
+  action       String
+  resourceType String
+  resourceId   String?
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  apiKey ApiKey? @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([action])
+  @@index([createdAt])
+}
