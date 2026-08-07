@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
+import { nanoid } from 'nanoid';
 
 function encryptCredential(plaintext: string): string {
   const key = Buffer.from(process.env.CREDENTIALS_ENCRYPTION_KEY || '', 'hex');
@@ -45,6 +46,7 @@ async function main() {
 
     const account = await prisma.whatsappAccount.create({
       data: {
+        id: nanoid(),
         tenantId,
         provider: 'meta',
         externalAccountId: phoneNumberId,

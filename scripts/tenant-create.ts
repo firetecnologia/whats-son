@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { nanoid } from 'nanoid';
 
 async function main() {
   const name = process.argv.find((arg) => arg.startsWith('--name='))?.split('=')[1]
@@ -12,7 +13,7 @@ async function main() {
   const prisma = new PrismaClient();
   try {
     const tenant = await prisma.tenant.create({
-      data: { name, status: 'active' },
+      data: { id: nanoid(), name, status: 'active' },
     });
 
     console.log(`\nTenant criado com sucesso!`);

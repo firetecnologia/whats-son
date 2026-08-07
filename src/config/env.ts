@@ -3,7 +3,10 @@ import { z } from 'zod';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(3000),
-  DATABASE_URL: z.string().url(),
+  DATABASE_URL: z.string().refine(
+    (val) => val.startsWith('postgresql://') || val.startsWith('file:'),
+    'DATABASE_URL must be a PostgreSQL connection string or SQLite file: path'
+  ),
   CREDENTIALS_ENCRYPTION_KEY: z.string().min(64),
   META_APP_ID: z.string().optional(),
   META_APP_SECRET: z.string().optional(),

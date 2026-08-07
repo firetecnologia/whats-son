@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id        String   @id
+  name      String
+  status    String   @default("active")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  apiKeys          ApiKey[]
+  whatsappAccounts WhatsappAccount[]
+  chats            Chat[]
+  messages         Message[]
+  agentGoals       AgentGoal[]
+  agentRevisions   AgentRevision[]
+  agentTests       AgentTest[]
+  agentReviews     AgentReview[]
+  auditLogs        AuditLog[]
+}
+
+model ApiKey {
+  id         String    @id
+  tenantId   String
+  keyHash    String    @unique
+  name       String
+  enabled    Boolean   @default(true)
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  auditLogs AuditLog[]
+}
+
+model WhatsappAccount {
+  id                   String   @id
+  tenantId             String
+  provider             String   @default("meta")
+  externalAccountId    String
+  displayName          String
+  phoneNumber          String
+  status               String   @default("connected")
+  credentialsEncrypted String
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  chats  Chat[]
+}
+
+model Chat {
+  id                String    @id
+  tenantId          String
+  whatsappAccountId String
+  externalChatId    String
+  displayName       String
+  type              String    @default("individual")
+  unreadCount       Int       @default(0)
+  lastMessageAt     DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account WhatsappAccount @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
+  messages Message[]
+}
+
+model Message {
+  id                 String   @id
+  tenantId           String
+  whatsappAccountId  String
+  chatId             String
+  externalMessageId  String   @unique
+  senderName         String?
+  direction          String
+  text               String
+  timestamp          DateTime
+  rawPayload         String?
+  createdAt          DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  chat   Chat   @relation(fields: [chatId], references: [id], onDelete: Cascade)
+}
+
+model AgentGoal {
+  id               String   @id
+  tenantId         String
+  name             String
+  status           String   @default("draft")
+  engine           String   @default("deterministic")
+  activeRevisionId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  revisions AgentRevision[]
+}
+
+model AgentRevision {
+  id        String   @id
+  goalId    String
+  tenantId  String
+  sessionId String
+  version   Int
+  proposal  String
+  scope     String
+  policy    String
+  status    String   @default("draft")
+  createdAt DateTime @default(now())
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  goal    AgentGoal   @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  tests   AgentTest[]
+  reviews AgentReview[]
+}
+
+model AgentTest {
+  id            String   @id
+  revisionId    String
+  tenantId      String
+  status        String   @default("pending")
+  testResult    String?
+  deliveryProof String?
+  outputQuality String?
+  createdAt     DateTime @default(now())
+
+  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  revision AgentRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+}
+
+model AgentReview {
+  id         String   @id
+  revisionId String
+  tenantId   String
+  verdict    String
+  notes      String?
+  createdAt  DateTime @default(now())
+
+  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  revision AgentRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id           String   @id
+  tenantId     String
+  apiKeyId     String?
+  action       String
+  resourceType String
+  resourceId   String?
+  metadata     String?
+  createdAt    DateTime @default(now())
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  apiKey ApiKey? @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+}

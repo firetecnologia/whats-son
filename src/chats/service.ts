@@ -39,7 +39,7 @@ export async function searchChats(tenantId: string, query: string, limit = 20) {
   const chats = await prisma.chat.findMany({
     where: {
       tenantId,
-      displayName: { contains: query, mode: 'insensitive' },
+      displayName: { contains: query },
     },
     orderBy: { lastMessageAt: 'desc' },
     take: safeLimit,

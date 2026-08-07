@@ -2,7 +2,9 @@ import { getPrisma } from '../config/database.js';
 import { getWhatsAppProvider } from '../whatsapp/factory.js';
 import { auditLog } from '../audit/service.js';
 import { Errors } from '../common/errors.js';
+import { toJson } from '../common/json.js';
 import { WebhookMessage } from '../whatsapp/provider.js';
+import { nanoid } from 'nanoid';
 
 export async function sendMessage(
   tenantId: string,
@@ -43,6 +45,7 @@ export async function sendMessage(
   // Persist outbound message
   const message = await prisma.message.create({
     data: {
+      id: nanoid(),
       tenantId,
       whatsappAccountId: chat.whatsappAccountId,
       chatId: chat.id,
@@ -97,6 +100,7 @@ export async function ingestWebhookMessage(tenantId: string, whatsappAccountId: 
   if (!chat) {
     chat = await prisma.chat.create({
       data: {
+        id: nanoid(),
         tenantId,
         whatsappAccountId,
         externalChatId: msg.externalChatId,
@@ -108,6 +112,7 @@ export async function ingestWebhookMessage(tenantId: string, whatsappAccountId: 
 
   const message = await prisma.message.create({
     data: {
+      id: nanoid(),
       tenantId,
       whatsappAccountId,
       chatId: chat.id,
@@ -116,7 +121,7 @@ export async function ingestWebhookMessage(tenantId: string, whatsappAccountId: 
       direction: 'inbound',
       text: msg.text,
       timestamp: msg.timestamp,
-      rawPayload: msg.rawPayload as any,
+      rawPayload: toJson(msg.rawPayload),
     },
   });
 

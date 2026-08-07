@@ -4,7 +4,6 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import { nanoid } from 'nanoid';
 import { getEnv } from './config/env.js';
-import { getLogger } from './config/logger.js';
 import { registerErrorHandler } from './common/error-handler.js';
 import { healthRoutes } from './common/routes.js';
 import { whatsappRoutes } from './whatsapp/routes.js';
@@ -15,10 +14,14 @@ import { webhookRoutes } from './webhooks/routes.js';
 
 export async function buildApp() {
   const env = getEnv();
-  const logger = getLogger();
 
   const app = Fastify({
-    logger: logger as any,
+    logger: {
+      level: env.LOG_LEVEL,
+      ...(env.NODE_ENV === 'development' && {
+        transport: { target: 'pino-pretty', options: { colorize: true } },
+      }),
+    },
     trustProxy: true,
     bodyLimit: 1048576, // 1MB
   });

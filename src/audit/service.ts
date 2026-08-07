@@ -1,4 +1,6 @@
 import { getPrisma } from '../config/database.js';
+import { toJson } from '../common/json.js';
+import { nanoid } from 'nanoid';
 
 interface AuditEntry {
   tenantId: string;
@@ -14,12 +16,13 @@ export async function auditLog(entry: AuditEntry): Promise<void> {
     const prisma = getPrisma();
     await prisma.auditLog.create({
       data: {
+        id: nanoid(),
         tenantId: entry.tenantId,
         apiKeyId: entry.apiKeyId,
         action: entry.action,
         resourceType: entry.resourceType,
         resourceId: entry.resourceId,
-        metadata: entry.metadata as any,
+        metadata: toJson(entry.metadata),
       },
     });
   } catch {

@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
+import { nanoid } from 'nanoid';
 
 const prisma = new PrismaClient();
 
@@ -34,6 +35,7 @@ async function main() {
 
   await prisma.apiKey.create({
     data: {
+      id: nanoid(),
       tenantId: tenant.id,
       keyHash,
       name: 'demo-key',

@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
+import { nanoid } from 'nanoid';
 
 async function main() {
   const tenantId = process.argv.find((arg) => arg.startsWith('--tenant-id='))?.split('=')[1]
@@ -32,6 +33,7 @@ async function main() {
 
     const message = await prisma.message.create({
       data: {
+        id: nanoid(),
         tenantId,
         whatsappAccountId: chat.whatsappAccountId,
         chatId: chat.id,
@@ -40,7 +42,7 @@ async function main() {
         direction: 'inbound',
         text,
         timestamp: new Date(),
-        rawPayload: { simulated: true } as any,
+        rawPayload: JSON.stringify({ simulated: true }),
       },
     });
 

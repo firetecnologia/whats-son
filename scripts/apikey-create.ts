@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
+import { nanoid } from 'nanoid';
 
 function hashApiKey(key: string): string {
   return crypto.createHash('sha256').update(key).digest('hex');
@@ -35,6 +36,7 @@ async function main() {
 
     await prisma.apiKey.create({
       data: {
+        id: nanoid(),
         tenantId,
         keyHash,
         name,

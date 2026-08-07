@@ -1,6 +1,7 @@
 import { getPrisma } from '../config/database.js';
 import { Errors } from '../common/errors.js';
 import { auditLog } from '../audit/service.js';
+import { toJson, fromJson } from '../common/json.js';
 import { nanoid } from 'nanoid';
 
 interface DesignInput {
@@ -135,6 +136,7 @@ export async function designAgent(tenantId: string, apiKeyId: string, input: Des
     // Create new goal
     goal = await prisma.agentGoal.create({
       data: {
+        id: nanoid(),
         tenantId,
         name: input.message.slice(0, 100),
         status: 'draft',
@@ -163,9 +165,9 @@ export async function designAgent(tenantId: string, apiKeyId: string, input: Des
       tenantId,
       sessionId,
       version,
-      proposal: proposal as any,
-      scope: (input.scope_selection || { type: 'all_chats' }) as any,
-      policy: { auto_send_enabled: false } as any,
+      proposal: toJson(proposal),
+      scope: toJson(input.scope_selection || { type: 'all_chats' }),
+      policy: toJson({ auto_send_enabled: false }),
       status: 'draft',
     },
   });
@@ -200,9 +202,10 @@ export async function testAgent(tenantId: string, apiKeyId: string, input: TestI
   if (!revision) throw Errors.REVISION_NOT_FOUND();
 
   // Simulated test - deterministic engine
+  const proposalData = fromJson<{ triggers?: string[]; actions?: string[] }>(revision.proposal);
   const testResult = {
-    triggers_evaluated: (revision.proposal as any).triggers || [],
-    actions_planned: (revision.proposal as any).actions || [],
+    triggers_evaluated: proposalData?.triggers || [],
+    actions_planned: proposalData?.actions || [],
     scope_check: 'passed',
     dry_run: true,
   };
@@ -222,12 +225,13 @@ export async function testAgent(tenantId: string, apiKeyId: string, input: TestI
 
   await prisma.agentTest.create({
     data: {
+      id: nanoid(),
       revisionId: revision.id,
       tenantId,
       status: 'passed',
-      testResult: testResult as any,
-      deliveryProof: deliveryProof as any,
-      outputQuality: outputQuality as any,
+      testResult: toJson(testResult),
+      deliveryProof: toJson(deliveryProof),
+      outputQuality: toJson(outputQuality),
     },
   });
 
@@ -277,6 +281,7 @@ export async function reviewAgentTest(tenantId: string, apiKeyId: string, input:
 
   await prisma.agentReview.create({
     data: {
+      id: nanoid(),
       revisionId: revision.id,
       tenantId,
       verdict: input.verdict,
