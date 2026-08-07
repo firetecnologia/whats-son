@@ -1,6 +1,6 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { getPrisma } from '../config/database.js';
-import { hashApiKey, timingSafeEqual } from '../common/crypto.js';
+import { hashApiKey } from '../common/crypto.js';
 import { Errors } from '../common/errors.js';
 
 export interface AuthContext {
@@ -14,7 +14,7 @@ declare module 'fastify' {
   }
 }
 
-export async function authMiddleware(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+export async function authMiddleware(request: FastifyRequest, _reply: FastifyReply): Promise<void> {
   const apiKey = request.headers['x-api-key'] as string | undefined;
 
   if (!apiKey) {

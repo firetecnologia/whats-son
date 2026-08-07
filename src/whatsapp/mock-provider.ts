@@ -21,7 +21,7 @@ export class MockWhatsAppProvider implements WhatsAppProvider {
     };
   }
 
-  async sendText(_phoneNumberId: string, _to: string, text: string): Promise<SendMessageResult> {
+  async sendText(_phoneNumberId: string, _to: string, _text: string): Promise<SendMessageResult> {
     const messageId = `mock_msg_${nanoid()}`;
     return { success: true, messageId };
   }

@@ -14,7 +14,7 @@ Custom GPT → HTTPS REST API AgentBridge → API Key authentication
 
 - Node.js LTS + TypeScript
 - Fastify
-- PostgreSQL
+- SQLite (default) or PostgreSQL
 - Prisma ORM
 - Zod (validation)
 - Pino (logging)
@@ -26,13 +26,12 @@ Custom GPT → HTTPS REST API AgentBridge → API Key authentication
 ### Prerequisites
 
 - Node.js 20+
-- PostgreSQL 16+ (or Docker)
 - npm
+- PostgreSQL 16+ only if you switch off the default SQLite setup
 
 ### 1. Install
 
 ```bash
-cd agentbridge
 npm install
 ```
 
@@ -45,7 +44,7 @@ cp .env.example .env
 Edit `.env` with your settings. Critical variables:
 
 ```env
-DATABASE_URL=postgresql://agentbridge:agentbridge@localhost:5432/agentbridge?schema=public
+DATABASE_URL=file:./dev.db
 CREDENTIALS_ENCRYPTION_KEY=<64-char-hex-string>
 META_APP_ID=your-meta-app-id
 META_APP_SECRET=your-meta-app-secret
@@ -61,31 +60,22 @@ Generate a secure encryption key:
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-### 3. Start PostgreSQL
+### 3. Run Migrations
 
-**With Docker:**
-
-```bash
-docker run -d --name agentbridge-postgres \
-  -e POSTGRES_USER=agentbridge \
-  -e POSTGRES_PASSWORD=agentbridge \
-  -e POSTGRES_DB=agentbridge \
-  -p 5432:5432 \
-  postgres:16-alpine
-```
-
-**Without Docker:** Ensure PostgreSQL is running and create the database:
-
-```sql
-CREATE DATABASE agentbridge;
-CREATE USER agentbridge WITH PASSWORD 'agentbridge';
-GRANT ALL PRIVILEGES ON DATABASE agentbridge TO agentbridge;
-```
-
-### 4. Run Migrations
+SQLite needs no server; the database file is created by the migration.
 
 ```bash
-npx prisma migrate dev
+npx prisma migrate deploy
+```
+
+**Using PostgreSQL instead:** set `datasource db { provider = "postgresql" }` in
+`prisma/schema.prisma`, point `DATABASE_URL` at your instance, then run
+`npx prisma migrate dev --name init` to regenerate the migrations for Postgres.
+
+### 4. Generate the Prisma Client
+
+```bash
+npx prisma generate
 ```
 
 ### 5. Start the Server
@@ -226,12 +216,12 @@ curl -H "X-API-Key: ab_live_..." http://localhost:3000/whatsapp/chats
 
 ## Docker Deployment
 
+The container stores the SQLite database in the `agentbridge_data` volume and runs
+`prisma migrate deploy` on every start.
+
 ```bash
 # Build and start
 docker compose up -d
-
-# Run migrations
-docker compose exec agentbridge npx prisma migrate deploy
 
 # View logs
 docker compose logs -f agentbridge
@@ -285,27 +275,20 @@ The app is provider-agnostic. Set environment variables in your platform's dashb
 
 ## Testing
 
-Tests require PostgreSQL. Start a test database:
-
-```bash
-docker run -d --name agentbridge-test-db \
-  -e POSTGRES_USER=agentbridge \
-  -e POSTGRES_PASSWORD=agentbridge \
-  -e POSTGRES_DB=agentbridge_test \
-  -p 5433:5432 \
-  postgres:16-alpine
-```
-
-Update `.env` test URL or create `.env.test`:
-
-```env
-DATABASE_URL=postgresql://agentbridge:agentbridge@localhost:5433/agentbridge_test?schema=public
-```
-
-Run tests:
+Tests run against a throwaway SQLite database at `tests/.tmp/test.db`, created and
+migrated automatically before the suite starts. No external services required:
 
 ```bash
 npm test
+```
+
+Set `TEST_DATABASE_URL` to run the suite against a different database.
+
+Lint and typecheck:
+
+```bash
+npm run lint
+npm run typecheck
 ```
 
 ## Limitations of WhatsApp Cloud API
@@ -319,6 +302,7 @@ npm test
 ## Security
 
 - API keys are stored as SHA-256 hashes
+- Meta webhooks are rejected unless the `X-Hub-Signature-256` HMAC matches `META_APP_SECRET`
 - WhatsApp credentials are encrypted with AES-256-GCM
 - Tenant isolation is enforced on every query
 - All sensitive data is redacted from logs
@@ -330,11 +314,11 @@ npm test
 ## Backup
 
 ```bash
+# SQLite backup
+sqlite3 prisma/dev.db ".backup backup_$(date +%Y%m%d).db"
+
 # PostgreSQL backup
 pg_dump -U agentbridge agentbridge > backup_$(date +%Y%m%d).sql
-
-# Restore
-psql -U agentbridge agentbridge < backup_20260101.sql
 ```
 
 ## Environment Variables
@@ -343,7 +327,7 @@ psql -U agentbridge agentbridge < backup_20260101.sql
 |----------|----------|-------------|
 | `NODE_ENV` | No | development/test/production (default: development) |
 | `PORT` | No | Server port (default: 3000) |
-| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `DATABASE_URL` | Yes | `file:` SQLite path or PostgreSQL connection string |
 | `CREDENTIALS_ENCRYPTION_KEY` | Yes | 64-char hex key for AES-256-GCM |
 | `META_APP_ID` | Yes | Meta App ID |
 | `META_APP_SECRET` | Yes | Meta App Secret |

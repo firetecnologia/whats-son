@@ -8,7 +8,7 @@ datasource db {
 }
 
 model Tenant {
-  id        String   @id
+  id        String   @id @default(cuid())
   name      String
   status    String   @default("active")
   createdAt DateTime @default(now())
@@ -26,7 +26,7 @@ model Tenant {
 }
 
 model ApiKey {
-  id         String    @id
+  id         String    @id @default(cuid())
   tenantId   String
   keyHash    String    @unique
   name       String
@@ -39,7 +39,7 @@ model ApiKey {
 }
 
 model WhatsappAccount {
-  id                   String   @id
+  id                   String   @id @default(cuid())
   tenantId             String
   provider             String   @default("meta")
   externalAccountId    String
@@ -55,7 +55,7 @@ model WhatsappAccount {
 }
 
 model Chat {
-  id                String    @id
+  id                String    @id @default(cuid())
   tenantId          String
   whatsappAccountId String
   externalChatId    String
@@ -72,7 +72,7 @@ model Chat {
 }
 
 model Message {
-  id                 String   @id
+  id                 String   @id @default(cuid())
   tenantId           String
   whatsappAccountId  String
   chatId             String
@@ -89,7 +89,7 @@ model Message {
 }
 
 model AgentGoal {
-  id               String   @id
+  id               String   @id @default(cuid())
   tenantId         String
   name             String
   status           String   @default("draft")
@@ -103,7 +103,7 @@ model AgentGoal {
 }
 
 model AgentRevision {
-  id        String   @id
+  id        String   @id @default(cuid())
   goalId    String
   tenantId  String
   sessionId String
@@ -121,7 +121,7 @@ model AgentRevision {
 }
 
 model AgentTest {
-  id            String   @id
+  id            String   @id @default(cuid())
   revisionId    String
   tenantId      String
   status        String   @default("pending")
@@ -135,7 +135,7 @@ model AgentTest {
 }
 
 model AgentReview {
-  id         String   @id
+  id         String   @id @default(cuid())
   revisionId String
   tenantId   String
   verdict    String
@@ -147,7 +147,7 @@ model AgentReview {
 }
 
 model AuditLog {
-  id           String   @id
+  id           String   @id @default(cuid())
   tenantId     String
   apiKeyId     String?
   action       String

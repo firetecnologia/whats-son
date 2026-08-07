@@ -1,21 +1,11 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { PrismaClient } from '@prisma/client';
-import crypto from 'crypto';
 import { buildApp } from '../src/app.js';
 import { loadEnv } from '../src/config/env.js';
 import { disconnectPrisma } from '../src/config/database.js';
 
 let prisma: PrismaClient;
 let app: Awaited<ReturnType<typeof buildApp>>;
-
-function hashApiKey(key: string): string {
-  return crypto.createHash('sha256').update(key).digest('hex');
-}
-
-function generateApiKey(): string {
-  const bytes = crypto.randomBytes(32);
-  return `ab_live_${bytes.toString('base64url')}`;
-}
 
 beforeAll(async () => {
   loadEnv();

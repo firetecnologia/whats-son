@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { getEnv } from '../config/env.js';
 import { getLogger } from '../config/logger.js';
 import {
@@ -6,6 +7,7 @@ import {
   SendMessageResult,
   WebhookMessage,
 } from './provider.js';
+import { timingSafeEqual } from '../common/crypto.js';
 
 const META_API_VERSION = 'v19.0';
 const META_API_BASE = `https://graph.facebook.com/${META_API_VERSION}`;
@@ -139,12 +141,11 @@ export class MetaWhatsAppCloudProvider implements WhatsAppProvider {
     const env = getEnv();
     if (!env.META_APP_SECRET) return false;
 
-    const crypto = require('crypto');
     const expectedSignature = crypto
       .createHmac('sha256', env.META_APP_SECRET)
       .update(body)
       .digest('hex');
 
-    return signature === `sha256=${expectedSignature}`;
+    return timingSafeEqual(signature, `sha256=${expectedSignature}`);
   }
 }
