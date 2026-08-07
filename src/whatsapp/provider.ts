@@ -25,4 +25,5 @@ export interface WhatsAppProvider {
   sendText(phoneNumberId: string, to: string, text: string): Promise<SendMessageResult>;
   processWebhook(body: Record<string, unknown>): WebhookMessage[];
   normalizeInboundMessage(data: Record<string, unknown>): WebhookMessage | null;
+  verifySignature?(body: string, signature: string | undefined): boolean;
 }

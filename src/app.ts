@@ -54,6 +54,9 @@ export async function buildApp() {
     }),
   });
 
+  // Error handler must be registered before routes so encapsulated plugins inherit it
+  registerErrorHandler(app);
+
   // Routes that don't need auth
   await app.register(healthRoutes);
 
@@ -67,9 +70,6 @@ export async function buildApp() {
 
   // Webhook routes (no auth, separate path)
   await app.register(webhookRoutes);
-
-  // Error handler
-  registerErrorHandler(app);
 
   return app;
 }
